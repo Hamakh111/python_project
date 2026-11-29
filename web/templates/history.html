@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Historique des Analyses — DNS Detection{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <div>
+        <h1>Historique des Analyses PCAP</h1>
+        <p class="subtitle">Consultez et exportez les audits de trafic DNS antérieurs</p>
+    </div>
+    <div>
+        <a href="/dashboard" class="btn-primary">← Retour au Dashboard</a>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Fichier PCAP</th>
+                <th>Date d'analyse</th>
+                <th>Total Requêtes</th>
+                <th>Normales</th>
+                <th>Tunnels</th>
+                <th>DGA</th>
+                <th>Score de Risque</th>
+                <th>Sévérité</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in analyses %}
+            <tr>
+                <td>#{{ a.id }}</td>
+                <td><strong>{{ a.filename }}</strong></td>
+                <td>{{ a.created_at }}</td>
+                <td>{{ a.total_queries }}</td>
+                <td class="text-success">{{ a.normal_queries }}</td>
+                <td class="text-danger"><strong>{{ a.tunnel_queries }}</strong></td>
+                <td class="text-warning"><strong>{{ a.dga_queries }}</strong></td>
+                <td><strong>{{ a.global_risk_score }}/100</strong></td>
+                <td>
+                    <span class="risk-badge badge-{{ a.severity | lower }}">{{ a.severity }}</span>
+                </td>
+                <td class="actions-cell">
+                    <a href="/analysis/{{ a.id }}" class="btn-sm btn-secondary">Examiner</a>
+                    <a href="/export/csv/{{ a.id }}" class="btn-sm btn-outline">CSV</a>
+                    <a href="/export/json/{{ a.id }}" class="btn-sm btn-outline">JSON</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="10" style="text-align: center; padding: 2rem;">
+                    Aucune analyse trouvée dans l'historique.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

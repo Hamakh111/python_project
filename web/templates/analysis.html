@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Investigation Détaillée — {{ analysis.filename }}{% endblock %}
+
+{% block content %}
+<div class="analysis-header">
+    <div>
+        <a href="/dashboard" class="back-link">← Retour au Dashboard</a>
+        <h2>Investigation DNS : {{ analysis.filename }}</h2>
+        <p class="subtitle">Horodatage d'analyse : {{ analysis.created_at }} | Score de Risque : 
+            <span class="risk-badge badge-{{ analysis.severity | lower }}">{{ analysis.global_risk_score }}/100 ({{ analysis.severity }})</span>
+        </p>
+    </div>
+    <div class="actions-group">
+        <a href="/export/csv/{{ analysis.id }}" class="btn-outline">📥 Exporter CSV</a>
+        <a href="/export/json/{{ analysis.id }}" class="btn-outline">📥 Exporter JSON</a>
+    </div>
+</div>
+
+<!-- Filtres dynamiques en direct -->
+<div class="filter-bar">
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Filtrer par IP, domaine ou type DNS..." onkeyup="filterTable()">
+    </div>
+    <div class="filter-pills">
+        <button class="pill-btn active" onclick="setThreatFilter('ALL', this)">Tous ({{ queries | length }})</button>
+        <button class="pill-btn text-danger" onclick="setThreatFilter('Tunnel', this)">Tunnels ({{ analysis.tunnel_queries }})</button>
+        <button class="pill-btn text-warning" onclick="setThreatFilter('DGA', this)">DGA ({{ analysis.dga_queries }})</button>
+        <button class="pill-btn text-success" onclick="setThreatFilter('Normal', this)">Normal ({{ analysis.normal_queries }})</button>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="data-table" id="queriesTable">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Horodatage</th>
+                <th>IP Source</th>
+                <th>Domaine Interrogé</th>
+                <th>Type</th>
+                <th>Entropie</th>
+                <th>Taille Sous-domaine</th>
+                <th>Classification</th>
+                <th>Machine Learning</th>
+                <th>Détails & Explications SOC</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for req in queries %}
+            <tr class="query-row" data-threat="{{ req.threat_type }}">
+                <td>{{ req.request_id }}</td>
+                <td><small>{{ req.timestamp }}</small></td>
+                <td><code>{{ req.source_ip }}</code></td>
+                <td class="domain-cell"><strong>{{ req.domain }}</strong></td>
+                <td><span class="type-badge">{{ req.record_type }}</span></td>
+                <td>{{ req.entropy }}</td>
+                <td>{{ req.subdomain_length }} car.</td>
+                <td>
+                    <span class="threat-badge badge-{{ req.threat_type | lower }}">{{ req.threat_type }}</span>
+                </td>
+                <td>
+                    {% if req.ml_prediction %}
+                    <small><strong>{{ req.ml_prediction }}</strong> ({{ ((req.ml_confidence or 0.0) * 100) | round(1) }}%)</small>
+                    {% else %}
+                    <small class="text-muted">N/A</small>
+                    {% endif %}
+                </td>
+                <td class="reasons-cell">
+                    {% if req.reasons %}
+                        <ul>
+                        {% for r in req.reasons %}
+                            <li><small>{{ r }}</small></li>
+                        {% endfor %}
+                        </ul>
+                    {% else %}
+                        <span class="text-muted">Conforme aux profils légitimes</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentThreatFilter = 'ALL';
+
+    function setThreatFilter(filter, btn) {
+        currentThreatFilter = filter;
+        document.querySelectorAll('.filter-pills .pill-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        filterTable();
+    }
+
+    function filterTable() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const rows = document.querySelectorAll('#queriesTable tbody tr');
+
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            const threat = row.getAttribute('data-threat');
+
+            const matchesQuery = text.includes(query);
+            const matchesThreat = (currentThreatFilter === 'ALL' || threat === currentThreatFilter);
+
+            if (matchesQuery && matchesThreat) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}

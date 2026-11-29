@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard SOC — DNS Detection{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <div>
+        <h1>Tableau de bord de Sécurité DNS</h1>
+        <p class="subtitle">Surveillance du trafic et détection d'exfiltration de données par DNS</p>
+    </div>
+    <div class="upload-action">
+        <form action="/upload" method="POST" enctype="multipart/form-data" class="quick-upload-form">
+            <label for="pcap_file" class="btn-primary">
+                📁 Importer un PCAP / PCAPNG
+                <input type="file" id="pcap_file" name="file" accept=".pcap,.pcapng" onchange="this.form.submit()" style="display:none;">
+            </label>
+        </form>
+    </div>
+</div>
+
+<!-- Cartes d'indicateurs clés (État normal / Maquette sans données réelles pré-remplies) -->
+<div class="metrics-grid">
+    <div class="metric-card">
+        <div class="metric-title">Total Requêtes DNS</div>
+        <div class="metric-value">{% if latest_analysis %}{{ latest_analysis.total_queries }}{% else %}0{% endif %}</div>
+        <div class="metric-sub">{% if latest_analysis %}Capture : {{ latest_analysis.filename }}{% else %}Aucune capture active{% endif %}</div>
+    </div>
+
+    <div class="metric-card border-success">
+        <div class="metric-title">Requêtes Légitimes</div>
+        <div class="metric-value text-success">{% if latest_analysis %}{{ latest_analysis.normal_queries }}{% else %}0{% endif %}</div>
+        <div class="metric-sub">Trafic sain validé</div>
+    </div>
+
+    <div class="metric-card border-danger">
+        <div class="metric-title">Tunnels DNS Détectés</div>
+        <div class="metric-value text-danger">{% if latest_analysis %}{{ latest_analysis.tunnel_queries }}{% else %}0{% endif %}</div>
+        <div class="metric-sub">Exfiltrations / C2</div>
+    </div>
+
+    <div class="metric-card border-warning">
+        <div class="metric-title">Domaines DGA</div>
+        <div class="metric-value text-warning">{% if latest_analysis %}{{ latest_analysis.dga_queries }}{% else %}0{% endif %}</div>
+        <div class="metric-sub">Malware / Botnet</div>
+    </div>
+
+    <div class="metric-card risk-card {% if latest_analysis %}severity-{{ latest_analysis.severity | lower }}{% else %}severity-faible{% endif %}">
+        <div class="metric-title">Score de Risque Réseau</div>
+        <div class="risk-gauge">
+            <span class="risk-number">{% if latest_analysis %}{{ latest_analysis.global_risk_score }}{% else %}0{% endif %}</span>
+            <span class="risk-max">/100</span>
+        </div>
+        <div class="risk-badge {% if latest_analysis %}badge-{{ latest_analysis.severity | lower }}{% else %}badge-faible{% endif %}">
+            {% if latest_analysis %}{{ latest_analysis.severity }}{% else %}Faible{% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Zone d'importation PCAP -->
+{% if not latest_analysis %}
+<div class="empty-state" style="margin-bottom: 2rem;">
+    <div class="empty-icon">📂</div>
+    <h3>Module d'Importation & Analyse Réseau</h3>
+    <p class="subtitle" style="margin-bottom: 1.5rem;">
+        Sélectionnez un fichier de capture réseau <code>.pcap</code> ou <code>.pcapng</code> pour démarrer la détection forensic.
+    </p>
+    <form action="/upload" method="POST" enctype="multipart/form-data">
+        <label for="pcap_upload_center" class="btn-primary" style="font-size: 1rem; padding: 0.8rem 1.6rem; cursor: pointer;">
+            Parcourir et analyser un fichier PCAP
+            <input type="file" id="pcap_upload_center" name="file" accept=".pcap,.pcapng" onchange="this.form.submit()" style="display:none;">
+        </label>
+    </form>
+</div>
+{% endif %}
+
+<!-- Graphiques et visualisations -->
+<div class="charts-row">
+    <div class="chart-container">
+        <h3>Répartition du Trafic par Menace</h3>
+        <canvas id="threatDistributionChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h3>Distribution des Types de Requêtes DNS</h3>
+        <canvas id="dnsTypesChart"></canvas>
+    </div>
+</div>
+
+<!-- Section Alertes récentes -->
+<div class="dashboard-section">
+    <div class="section-header">
+        <h3>Journal des Alertes de Sécurité</h3>
+        {% if latest_analysis %}
+        <div class="actions-group">
+            <a href="/analysis/{{ latest_analysis.id }}" class="btn-secondary">🔍 Explorer les Requêtes Détaillées</a>
+            <a href="/export/csv/{{ latest_analysis.id }}" class="btn-outline">📥 Télécharger CSV</a>
+            <a href="/export/json/{{ latest_analysis.id }}" class="btn-outline">📥 Télécharger JSON</a>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if suspicious_alerts and suspicious_alerts | length > 0 %}
+    <div class="alerts-table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Horodatage</th>
+                    <th>IP Source</th>
+                    <th>Domaine Interrogé</th>
+                    <th>Type DNS</th>
+                    <th>Classification</th>
+                    <th>Entropie</th>
+                    <th>Raisons SOC</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in suspicious_alerts[:10] %}
+                <tr class="row-threat">
+                    <td>{{ req.timestamp }}</td>
+                    <td><code>{{ req.source_ip }}</code></td>
+                    <td class="domain-cell"><strong>{{ req.domain }}</strong></td>
+                    <td><span class="type-badge">{{ req.record_type }}</span></td>
+                    <td>
+                        <span class="threat-badge badge-{{ req.threat_type | lower }}">{{ req.threat_type }}</span>
+                    </td>
+                    <td>{{ req.entropy }}</td>
+                    <td class="reasons-cell">
+                        {% if req.reasons %}
+                            <small>{{ req.reasons | join(" | ") }}</small>
+                        {% else %}
+                            <small>Détecté par ML</small>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="clean-traffic-banner">
+        <span class="badge-clean">ℹ️ Aucun incident détecté</span>
+        Aucune alerte de sécurité active. En attente d'importation de capture réseau.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Initialisation des graphiques Chart.js (état maquette standard)
+    const ctxThreat = document.getElementById('threatDistributionChart').getContext('2d');
+    new Chart(ctxThreat, {
+        type: 'doughnut',
+        data: {
+            labels: ['Normal', 'Tunnel DNS', 'DGA'],
+            datasets: [{
+                data: [
+                    {% if latest_analysis %}{{ latest_analysis.normal_queries }}{% else %}0{% endif %},
+                    {% if latest_analysis %}{{ latest_analysis.tunnel_queries }}{% else %}0{% endif %},
+                    {% if latest_analysis %}{{ latest_analysis.dga_queries }}{% else %}0{% endif %}
+                ],
+                backgroundColor: ['#10b981', '#ef4444', '#f59e0b']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#94a3b8' } }
+            }
+        }
+    });
+
+    const ctxTypes = document.getElementById('dnsTypesChart').getContext('2d');
+    new Chart(ctxTypes, {
+        type: 'bar',
+        data: {
+            labels: {% if chart_types_labels %}{{ chart_types_labels | tojson }}{% else %}['A', 'AAAA', 'TXT', 'PTR', 'MX']{% endif %},
+            datasets: [{
+                label: 'Nombre de requêtes',
+                data: {% if chart_types_values %}{{ chart_types_values | tojson }}{% else %}[0, 0, 0, 0, 0]{% endif %},
+                backgroundColor: '#3b82f6'
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' }, beginAtZero: true },
+                x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+</script>
+{% endblock %}
