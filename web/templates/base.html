@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DNS Exfiltration Detection{% endblock %}</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <header class="top-nav">
+        <div class="nav-brand">
+            <a href="/dashboard" style="text-decoration:none; color:inherit; display:flex; align-items:center; gap:0.6rem;">
+                <span class="shield-icon">🛡️</span>
+                <span class="brand-name">DNS Forensics & Exfiltration SOC</span>
+            </a>
+        </div>
+        {% if current_user %}
+        <nav class="nav-links">
+            <a href="/dashboard" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">Tableau de bord</a>
+            <a href="/history" class="nav-link {% if active_page == 'history' %}active{% endif %}">Historique PCAP</a>
+        </nav>
+        <div class="user-profile">
+            <span class="user-badge">👤 {{ current_user }}</span>
+            <a href="/logout" class="btn-logout">Déconnexion</a>
+        </div>
+        {% endif %}
+    </header>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">
+        <p>Projet Cyber Sécurité & Forensic DNS — Compatible Windows 11 & Python 3.12</p>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,24 @@
+# Virtual environment
+venv/
+env/
+.venv/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Local databases and backups
+_backup*/
+reports/*.csv
+reports/*.json
+data/pcap/uploaded_*
+models/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
